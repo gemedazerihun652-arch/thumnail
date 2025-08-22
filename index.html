@@ -1,0 +1,921 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Thumbnail Maker</title>
+  <style>
+    :root{
+      --bg:#0f1221;
+      --panel:#171a2e;
+      --panel-2:#1f2340;
+      --text:#e9ecff;
+      --muted:#9aa3c7;
+      --accent:#6d8bff;
+      --accent-2:#55e3c2;
+      --danger:#ff6b6b;
+      --border:rgba(255,255,255,.08);
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0;
+      font-family:system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,Cantarell,Noto Sans,"Helvetica Neue",Arial,"Apple Color Emoji","Segoe UI Emoji";
+      color:var(--text);
+      background: radial-gradient(1200px 600px at 80% -10%, #1e2247 0%, transparent 60%) , radial-gradient(1200px 600px at 20% 110%, #1b2242 0%, transparent 60%), var(--bg);
+    }
+
+    /* Layout */
+    .app{
+      display:grid;
+      grid-template-columns: 320px 1fr;
+      grid-template-rows: auto 1fr auto;
+      gap:0;
+      height:100%;
+    }
+    header,footer{
+      grid-column:1/-1;
+      padding:12px 16px;
+      background:linear-gradient(0deg,var(--panel-2),var(--panel));
+      border-bottom:1px solid var(--border);
+    }
+    header .brand{
+      display:flex;align-items:center;gap:12px;font-weight:700;letter-spacing:.2px
+    }
+    header .brand .logo{
+      width:32px;height:32px;border-radius:8px;
+      background: conic-gradient(from 200deg at 50% 50%, #7aa2ff, #55e3c2, #ffd166, #ff6b6b, #7aa2ff);
+      box-shadow:0 0 0 2px rgba(255,255,255,.05) inset, 0 10px 20px rgba(0,0,0,.35);
+    }
+    header .brand span{opacity:.9}
+
+    .sidebar{
+      background:linear-gradient(180deg,var(--panel),var(--panel-2));
+      border-right:1px solid var(--border);
+      overflow:auto;
+      padding:14px;
+    }
+
+    .canvas-wrap{
+      display:grid;place-items:center;
+      padding:16px;
+      overflow:auto;
+    }
+    .stage{
+      position:relative;
+      background:#0b0e1a;
+      border-radius:12px;
+      border:1px dashed var(--border);
+      box-shadow:0 8px 30px rgba(0,0,0,.35), 0 0 0 1px rgba(255,255,255,.03) inset;
+      padding:12px;
+      max-width:100%;
+      max-height:100%;
+    }
+    canvas{
+      background:#000;
+      border-radius:8px;
+      display:block;
+      max-width:100%;
+      height:auto;
+    }
+    .controls h3{
+      font-size:13px;
+      text-transform:uppercase;
+      color:var(--muted);
+      margin:18px 0 8px;
+      letter-spacing:.12em;
+    }
+    .row{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+    .row > *{flex:1}
+    .field{
+      display:flex;flex-direction:column;gap:6px;margin-bottom:10px;
+    }
+    label{font-size:12px;color:var(--muted)}
+    input[type="text"], input[type="number"], select, textarea{
+      width:100%;
+      padding:10px 12px;
+      border-radius:8px;
+      border:1px solid var(--border);
+      background:#0f1330;
+      color:var(--text);
+      outline:none;
+    }
+    textarea{min-height:70px;resize:vertical}
+    input[type="color"]{
+      padding:0;border-radius:6px;height:34px
+    }
+    input[type="range"]{
+      -webkit-appearance:none;appearance:none;width:100%;height:28px;background:transparent;
+    }
+    input[type="range"]::-webkit-slider-runnable-track{
+      height:6px;border-radius:999px;background:linear-gradient(90deg,var(--accent),var(--accent-2));
+      opacity:.6
+    }
+    input[type="range"]::-webkit-slider-thumb{
+      -webkit-appearance:none;appearance:none;width:18px;height:18px;background:#fff;border-radius:50%;
+      margin-top:-6px; box-shadow:0 2px 8px rgba(0,0,0,.35)
+    }
+    .btn{
+      display:inline-flex;align-items:center;justify-content:center;gap:8px;
+      padding:10px 14px;border-radius:10px;border:1px solid var(--border);
+      background:#101436;color:var(--text);cursor:pointer;text-decoration:none;
+      transition:transform .06s ease, background .2s ease, box-shadow .2s ease;
+      user-select:none;
+    }
+    .btn:hover{transform:translateY(-1px);box-shadow:0 10px 24px rgba(0,0,0,.35)}
+    .btn.primary{background: linear-gradient(180deg, #5f7bff, #4b65f5); border-color:rgba(255,255,255,.08)}
+    .btn.ghost{background:transparent}
+    .btn.danger{background: linear-gradient(180deg,#ff7b7b,#ff6464)}
+    .grid-2{display:grid;grid-template-columns:1fr 1fr; gap:10px}
+    .muted{color:var(--muted);font-size:12px}
+    .pill{
+      display:inline-flex;align-items:center;gap:6px;
+      padding:6px 10px;border-radius:999px;background:#0f1433;border:1px solid var(--border);
+      font-size:12px;color:var(--muted)
+    }
+    details{
+      border:1px solid var(--border); border-radius:10px; background:#101436; padding:8px 10px;margin:8px 0;
+    }
+    details[open]{background:#111743}
+    summary{cursor:pointer;list-style:none}
+    summary::-webkit-details-marker{display:none}
+    .kbd{font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace; background:#0008;border:1px solid #fff2;color:#fff;border-radius:6px;padding:.2em .4em}
+    footer{
+      display:flex;gap:10px;align-items:center;justify-content:space-between;
+      border-top:1px solid var(--border);
+    }
+    .help{font-size:12px;color:var(--muted)}
+    @media (max-width: 940px){
+      .app{grid-template-columns:1fr;grid-template-rows:auto auto 1fr auto}
+      .sidebar{order:2}
+      .canvas-wrap{order:3}
+    }
+
+    /* On-canvas guide for text drag */
+    .ghostBox{
+      position:absolute; pointer-events:none; border:1px dashed rgba(255,255,255,.35);
+      border-radius:6px; transform:translate(-50%, -50%); display:none;
+    }
+
+    /* Tiny badges */
+    .badge{
+      font-size:10px;letter-spacing:.08em;text-transform:uppercase;padding:2px 6px;border-radius:6px;background:#0e1539;color:#9fb0ff;border:1px solid var(--border)
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div class="brand">
+        <div class="logo" aria-hidden="true"></div>
+        <span>Thumbnail Maker</span>
+        <span class="badge">no install</span>
+      </div>
+    </header>
+
+    <aside class="sidebar">
+      <div class="controls" aria-label="Controls">
+        <h3>Canvas</h3>
+        <div class="grid-2">
+          <div class="field">
+            <label for="sizePreset">Size Preset</label>
+            <select id="sizePreset">
+              <option value="1280x720">HD 1280×720 (YouTube)</option>
+              <option value="1920x1080">Full HD 1920×1080</option>
+              <option value="1080x1080">Square 1080×1080</option>
+              <option value="800x450">16:9 800×450</option>
+              <option value="custom">Custom…</option>
+            </select>
+          </div>
+          <div class="row" id="customSizeRow" style="display:none">
+            <input type="number" id="cw" min="64" value="1280" aria-label="Canvas width">
+            <input type="number" id="ch" min="64" value="720" aria-label="Canvas height">
+          </div>
+        </div>
+        <div class="row">
+          <button id="clearBtn" class="btn ghost" type="button" title="Clear image">🗑️ Clear</button>
+          <button id="downloadBtn" class="btn primary" type="button">⬇️ Download PNG</button>
+        </div>
+
+        <h3>Background Image</h3>
+        <div class="field">
+          <input type="file" id="fileInput" accept="image/*" />
+          <div class="muted">Tip: you can also drop an image on the canvas.</div>
+        </div>
+        <div class="grid-2">
+          <div class="field">
+            <label for="fitMode">Fit Mode</label>
+            <select id="fitMode">
+              <option value="cover">Cover</option>
+              <option value="contain">Contain</option>
+              <option value="stretch">Stretch</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="bgTint">Tint</label>
+            <input type="color" id="bgTint" value="#000000"/>
+          </div>
+        </div>
+        <div class="field">
+          <label for="bgTintAlpha">Tint Opacity: <span id="bgTintAlphaVal">0.00</span></label>
+          <input type="range" id="bgTintAlpha" min="0" max="1" step="0.01" value="0"/>
+        </div>
+        <div class="field">
+          <label for="bgBlur">Background Blur: <span id="bgBlurVal">0</span>px</label>
+          <input type="range" id="bgBlur" min="0" max="20" step="1" value="0"/>
+        </div>
+
+        <h3>Text</h3>
+        <div class="field">
+          <label for="textInput">Title / Text</label>
+          <textarea id="textInput" placeholder="Type your thumbnail text here…">Your Awesome Thumbnail</textarea>
+        </div>
+        <div class="grid-2">
+          <div class="field">
+            <label for="fontFamily">Font</label>
+            <select id="fontFamily">
+              <option value="Impact, Haettenschweiler, 'Arial Narrow Bold', sans-serif">Impact</option>
+              <option value="Poppins, system-ui, sans-serif">Poppins</option>
+              <option value="Inter, system-ui, sans-serif">Inter</option>
+              <option value="Bebas Neue, Impact, sans-serif">Bebas/Impact</option>
+              <option value="Georgia, serif">Georgia</option>
+              <option value="system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, Noto Sans, Arial, sans-serif">System UI</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="fontSize">Font Size: <span id="fontSizeVal">120</span>px</label>
+            <input type="range" id="fontSize" min="12" max="300" step="1" value="120"/>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="field">
+            <label for="fillColor">Fill</label>
+            <input type="color" id="fillColor" value="#ffffff"/>
+          </div>
+          <div class="field">
+            <label for="strokeColor">Stroke</label>
+            <input type="color" id="strokeColor" value="#000000"/>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="field">
+            <label for="strokeWidth">Stroke Width: <span id="strokeWidthVal">8</span>px</label>
+            <input type="range" id="strokeWidth" min="0" max="24" step="1" value="8"/>
+          </div>
+          <div class="field">
+            <label for="letterSpacing">Letter Spacing: <span id="letterSpacingVal">0</span>px</label>
+            <input type="range" id="letterSpacing" min="-4" max="10" step="0.5" value="0"/>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="field">
+            <label for="shadow">Shadow</label>
+            <select id="shadow">
+              <option value="none">None</option>
+              <option value="soft">Soft</option>
+              <option value="hard">Hard</option>
+              <option value="glow">Glow</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="align">Align</label>
+            <select id="align">
+              <option value="center">Center</option>
+              <option value="left">Left</option>
+              <option value="right">Right</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid-2">
+          <button id="toggleBold" class="btn" type="button" aria-pressed="false">🅱️ Bold</button>
+          <button id="toggleItalic" class="btn" type="button" aria-pressed="false"><span style="font-style:italic">𝑰</span> Italic</button>
+        </div>
+
+        <details>
+          <summary>Background Box for Text</summary>
+          <div class="grid-2">
+            <div class="field">
+              <label for="boxEnabled">Enabled</label>
+              <select id="boxEnabled">
+                <option value="off">Off</option>
+                <option value="on">On</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="boxColor">Box Color</label>
+              <input type="color" id="boxColor" value="#000000"/>
+            </div>
+          </div>
+          <div class="grid-2">
+            <div class="field">
+              <label for="boxAlpha">Box Opacity: <span id="boxAlphaVal">0.50</span></label>
+              <input type="range" id="boxAlpha" min="0" max="1" step="0.01" value="0.5"/>
+            </div>
+            <div class="field">
+              <label for="boxPadding">Padding: <span id="boxPaddingVal">24</span>px</label>
+              <input type="range" id="boxPadding" min="0" max="80" step="1" value="24"/>
+            </div>
+          </div>
+          <div class="field">
+            <label for="boxRadius">Corner Radius: <span id="boxRadiusVal">16</span>px</label>
+            <input type="range" id="boxRadius" min="0" max="64" step="1" value="16"/>
+          </div>
+        </details>
+
+        <details>
+          <summary>Advanced Export</summary>
+          <div class="grid-2">
+            <div class="field">
+              <label for="exportScale">Export Scale (DPI): <span id="exportScaleVal">1.0×</span></label>
+              <input type="range" id="exportScale" min="1" max="3" step="0.25" value="1"/>
+            </div>
+            <div class="field">
+              <label for="exportFormat">Format</label>
+              <select id="exportFormat">
+                <option value="png">PNG</option>
+                <option value="jpeg">JPEG</option>
+                <option value="webp">WEBP</option>
+              </select>
+            </div>
+          </div>
+          <div class="muted">Note: higher scale exports crisp images for platforms that recompress.</div>
+        </details>
+
+        <div class="pill">Drag text on canvas • <span class="kbd">←</span><span class="kbd">→</span><span class="kbd">↑</span><span class="kbd">↓</span> to nudge • <span class="kbd">Shift</span> for 10px</div>
+      </div>
+    </aside>
+
+    <main class="canvas-wrap">
+      <div class="stage">
+        <canvas id="canvas" width="1280" height="720" aria-label="Thumbnail canvas"></canvas>
+        <div id="ghostBox" class="ghostBox" aria-hidden="true"></div>
+      </div>
+    </main>
+
+    <footer>
+      <div class="help">🔨🤖🔧 Tip: Drop an image to load it instantly. Double‑click canvas to center the text.</div>
+      <div class="help">Made with ❤️ — no tracking, all in your browser.</div>
+    </footer>
+  </div>
+
+  <script>
+    // ===== Utility helpers =====
+    const $ = sel => document.querySelector(sel);
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    const round = (v, d=2) => Math.round(v * (10**d)) / (10**d);
+
+    // ===== DOM refs =====
+    const canvas = $('#canvas');
+    const ctx = canvas.getContext('2d');
+    const ghostBox = $('#ghostBox');
+
+    const sizePreset = $('#sizePreset');
+    const customSizeRow = $('#customSizeRow');
+    const cw = $('#cw'); const ch = $('#ch');
+
+    const fileInput = $('#fileInput');
+    const fitMode = $('#fitMode');
+    const bgTint = $('#bgTint');
+    const bgTintAlpha = $('#bgTintAlpha');
+    const bgTintAlphaVal = $('#bgTintAlphaVal');
+    const bgBlur = $('#bgBlur');
+    const bgBlurVal = $('#bgBlurVal');
+    const clearBtn = $('#clearBtn');
+
+    const textInput = $('#textInput');
+    const fontFamily = $('#fontFamily');
+    const fontSize = $('#fontSize');
+    const fontSizeVal = $('#fontSizeVal');
+    const fillColor = $('#fillColor');
+    const strokeColor = $('#strokeColor');
+    const strokeWidth = $('#strokeWidth');
+    const strokeWidthVal = $('#strokeWidthVal');
+    const letterSpacing = $('#letterSpacing');
+    const letterSpacingVal = $('#letterSpacingVal');
+    const shadow = $('#shadow');
+    const align = $('#align');
+    const toggleBold = $('#toggleBold');
+    const toggleItalic = $('#toggleItalic');
+
+    const boxEnabled = $('#boxEnabled');
+    const boxColor = $('#boxColor');
+    const boxAlpha = $('#boxAlpha'); const boxAlphaVal = $('#boxAlphaVal');
+    const boxPadding = $('#boxPadding'); const boxPaddingVal = $('#boxPaddingVal');
+    const boxRadius = $('#boxRadius'); const boxRadiusVal = $('#boxRadiusVal');
+
+    const exportScale = $('#exportScale'); const exportScaleVal = $('#exportScaleVal');
+    const exportFormat = $('#exportFormat');
+    const downloadBtn = $('#downloadBtn');
+
+    // ===== State =====
+    const state = {
+      img: null,
+      imgBitmap: null, // for fast draws
+      imgURL: null,
+      fit: 'cover',
+      blur: 0,
+      tint: '#000000',
+      tintA: 0,
+
+      text: 'Your Awesome Thumbnail',
+      x: 0.5,  // normalized 0..1 (canvas width)
+      y: 0.5,  // normalized 0..1
+      align: 'center',
+      size: 120,
+      font: "Impact, Haettenschweiler, 'Arial Narrow Bold', sans-serif",
+      bold: false,
+      italic: false,
+      fill: '#ffffff',
+      stroke: '#000000',
+      strokeW: 8,
+      letterSpacing: 0,
+      shadow: 'none',
+
+      box: {
+        enabled: false,
+        color: '#000000',
+        alpha: 0.5,
+        pad: 24,
+        radius: 16
+      }
+    };
+
+    // ===== Image handling =====
+    async function loadImageFromFile(file){
+      if(!file) return;
+      if(state.imgURL) URL.revokeObjectURL(state.imgURL);
+      state.imgURL = URL.createObjectURL(file);
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      const loaded = new Promise(res => img.onload = res);
+      img.src = state.imgURL;
+      await loaded;
+      state.img = img;
+      state.imgBitmap = await createImageBitmap(img, {resizeQuality:'high'});
+      render();
+    }
+
+    function drawBackground(){
+      const {imgBitmap} = state;
+      const W = canvas.width, H = canvas.height;
+      ctx.save();
+      if(state.blur > 0){
+        ctx.filter = `blur(${state.blur}px)`;
+      }
+      if(!imgBitmap){
+        // fill empty background
+        const grad = ctx.createLinearGradient(0,0,W,H);
+        grad.addColorStop(0, '#0d1129');
+        grad.addColorStop(1, '#0b0f25');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0,0,W,H);
+      } else {
+        const iw = imgBitmap.width, ih = imgBitmap.height;
+        let dw = W, dh = H, dx = 0, dy = 0;
+
+        const s = Math.min(W/iw, H/ih);
+        const sCover = Math.max(W/iw, H/ih);
+
+        if(state.fit === 'contain'){
+          dw = iw * s; dh = ih * s; dx = (W-dw)/2; dy = (H-dh)/2;
+        } else if(state.fit === 'cover'){
+          dw = iw * sCover; dh = ih * sCover; dx = (W-dw)/2; dy = (H-dh)/2;
+        } else {
+          // stretch
+          dw = W; dh = H; dx = 0; dy = 0;
+        }
+        ctx.drawImage(imgBitmap, dx, dy, dw, dh);
+      }
+      ctx.filter = 'none';
+
+      // Tint overlay
+      if(state.tintA > 0){
+        ctx.fillStyle = hexToRgba(state.tint, state.tintA);
+        ctx.fillRect(0,0,W,H);
+      }
+      ctx.restore();
+    }
+
+    // ===== Text drawing =====
+    function fontString(){
+      const weight = state.bold ? '700' : '400';
+      const style = state.italic ? 'italic' : 'normal';
+      return `${style} ${weight} ${state.size}px ${state.font}`;
+    }
+
+    function measureMultiline(text, maxWidth){
+      ctx.save();
+      ctx.font = fontString();
+      const lines = text.split(/\r?\n/);
+      let width = 0;
+      const metrics = [];
+      for(const line of lines){
+        const m = measureTextWithLetterSpacing(line, ctx, state.letterSpacing);
+        metrics.push(m);
+        width = Math.max(width, m.width);
+      }
+      const lineHeight = getLineHeight();
+      const height = lines.length * lineHeight;
+      ctx.restore();
+      return {width, height, lines, metrics, lineHeight};
+    }
+
+    function getLineHeight(){
+      // heuristic line-height multiplier
+      return Math.round(state.size * 1.25);
+    }
+
+    function measureTextWithLetterSpacing(text, ctx, ls){
+      if(!text) return {width:0};
+      let w = 0;
+      for(let i=0;i<text.length;i++){
+        const char = text[i];
+        w += ctx.measureText(char).width;
+        if(i < text.length-1) w += ls;
+      }
+      return {width:w};
+    }
+
+    function drawText(){
+      const W = canvas.width, H = canvas.height;
+      ctx.save();
+      ctx.font = fontString();
+      ctx.textBaseline = 'middle';
+
+      const {lines, metrics, width, height, lineHeight} = measureMultiline(state.text, W);
+
+      // Compute anchor based on alignment
+      let x = state.x * W;
+      const y = state.y * H;
+      let textAlign = 'center';
+      if(state.align === 'left'){ textAlign = 'left'; x = x - width/2; }
+      if(state.align === 'right'){ textAlign = 'right'; x = x + width/2; }
+      if(state.align === 'center'){ textAlign = 'center'; }
+      ctx.textAlign = textAlign;
+
+      // Background box (optional)
+      const padding = state.box.pad;
+      const boxW = width + padding*2;
+      const boxH = height + padding*2;
+      let boxX = x, boxY = y;
+      if(textAlign === 'left')   boxX = x + width/2;
+      if(textAlign === 'right')  boxX = x - width/2;
+      if(textAlign === 'center') boxX = x;
+
+      roundedRect(ctx, boxX - boxW/2, boxY - boxH/2, boxW, boxH, state.box.radius);
+
+      if(state.box.enabled){
+        ctx.fillStyle = hexToRgba(state.box.color, state.box.alpha);
+        ctx.fill();
+      }
+
+      // Shadow presets
+      setShadow(ctx, state.shadow);
+
+      // Draw each line with custom letter spacing
+      const startY = y - ( (lines.length-1) * lineHeight )/2;
+
+      // Stroke first for better readability
+      if(state.strokeW > 0){
+        ctx.lineJoin = 'round';
+        ctx.lineWidth = state.strokeW;
+        ctx.strokeStyle = state.stroke;
+        drawMultilineText(ctx, lines, x, startY, lineHeight, state.letterSpacing, 'stroke');
+      }
+
+      // Fill
+      ctx.fillStyle = state.fill;
+      drawMultilineText(ctx, lines, x, startY, lineHeight, state.letterSpacing, 'fill');
+      ctx.restore();
+
+      // Update draggable ghost box
+      const gb = ghostBox.style;
+      gb.width = boxW + 'px';
+      gb.height = boxH + 'px';
+      gb.left = boxX + 'px';
+      gb.top = boxY + 'px';
+      gb.display = 'block';
+    }
+
+    function drawMultilineText(ctx, lines, x, startY, lh, ls, mode='fill'){
+      for(let i=0;i<lines.length;i++){
+        const line = lines[i];
+        const y = startY + i * lh;
+        drawWithLetterSpacing(ctx, line, x, y, ls, mode);
+      }
+    }
+
+    function drawWithLetterSpacing(ctx, text, x, y, spacing, mode='fill'){
+      if(text === ''){
+        if(mode==='fill') ctx.fillText(text, x, y);
+        else ctx.strokeText(text, x, y);
+        return;
+      }
+      // For left/center/right alignment we simulate by offsetting advance
+      let currentX = x;
+      const metrics = [];
+      for(let i=0;i<text.length;i++){
+        metrics.push(ctx.measureText(text[i]).width);
+      }
+
+      // Compute starting X based on alignment
+      let totalW = metrics.reduce((a,b)=>a+b,0) + spacing * (text.length-1);
+      let startX = x;
+      if(ctx.textAlign === 'center') startX = x - totalW/2;
+      if(ctx.textAlign === 'right')  startX = x - totalW;
+      if(ctx.textAlign === 'left')   startX = x;
+      currentX = startX;
+
+      for(let i=0;i<text.length;i++){
+        const ch = text[i];
+        if(mode==='fill') ctx.fillText(ch, currentX, y);
+        else ctx.strokeText(ch, currentX, y);
+        currentX += metrics[i] + spacing;
+      }
+    }
+
+    function setShadow(ctx, preset){
+      if(preset==='none'){ ctx.shadowColor='transparent'; ctx.shadowBlur=0; ctx.shadowOffsetX=0; ctx.shadowOffsetY=0; return; }
+      if(preset==='soft'){ ctx.shadowColor='rgba(0,0,0,.6)'; ctx.shadowBlur=12; ctx.shadowOffsetX=0; ctx.shadowOffsetY=4; return; }
+      if(preset==='hard'){ ctx.shadowColor='rgba(0,0,0,.9)'; ctx.shadowBlur=2; ctx.shadowOffsetX=2; ctx.shadowOffsetY=2; return; }
+      if(preset==='glow'){ ctx.shadowColor='rgba(255,255,255,.9)'; ctx.shadowBlur=18; ctx.shadowOffsetX=0; ctx.shadowOffsetY=0; return; }
+    }
+
+    function roundedRect(ctx,x,y,w,h,r){
+      ctx.beginPath();
+      const rr = Math.max(0, Math.min(r, Math.min(w,h)/2));
+      ctx.moveTo(x+rr, y);
+      ctx.arcTo(x+w, y,   x+w, y+h, rr);
+      ctx.arcTo(x+w, y+h, x,   y+h, rr);
+      ctx.arcTo(x,   y+h, x,   y,   rr);
+      ctx.arcTo(x,   y,   x+w, y,   rr);
+      ctx.closePath();
+    }
+
+    function hexToRgba(hex, a=1){
+      const h = hex.replace('#','');
+      const bigint = parseInt(h.length===3 ? h.split('').map(c=>c+c).join('') : h, 16);
+      const r = (bigint>>16)&255, g=(bigint>>8)&255, b=bigint&255;
+      return `rgba(${r},${g},${b},${a})`;
+    }
+
+    // ===== Render =====
+    function render(){
+      ctx.clearRect(0,0,canvas.width,canvas.height);
+      drawBackground();
+      drawText();
+    }
+
+    // ===== Canvas size / presets =====
+    function applyPreset(){
+      const v = sizePreset.value;
+      if(v === 'custom'){ customSizeRow.style.display = 'flex'; resizeCanvas(+cw.value, +ch.value); return; }
+      customSizeRow.style.display = 'none';
+      const [w,h] = v.split('x').map(Number);
+      cw.value = w; ch.value = h;
+      resizeCanvas(w,h);
+    }
+    function resizeCanvas(w,h){
+      canvas.width = Math.max(64, Math.floor(w));
+      canvas.height = Math.max(64, Math.floor(h));
+      render();
+    }
+
+    // ===== Drag / position text (mouse + touch) =====
+    let dragging = false;
+    let dragStart = {x:0,y:0};
+    let startPos = {x:0,y:0};
+
+    function posFromEvent(ev){
+      const rect = canvas.getBoundingClientRect();
+      let clientX, clientY;
+      if(ev.touches && ev.touches[0]){ clientX = ev.touches[0].clientX; clientY = ev.touches[0].clientY; }
+      else { clientX = ev.clientX; clientY = ev.clientY; }
+      const x = (clientX - rect.left) / rect.width * canvas.width;
+      const y = (clientY - rect.top) / rect.height * canvas.height;
+      return {x,y};
+    }
+
+    function isPointInGhost(x,y){
+      const gb = ghostBox.getBoundingClientRect();
+      const rect = canvas.getBoundingClientRect();
+      // Convert absolute to canvas space
+      const cx = ( (gb.left + gb.width/2) - rect.left ) / rect.width * canvas.width;
+      const cy = ( (gb.top + gb.height/2) - rect.top ) / rect.height * canvas.height;
+      const halfW = gb.width / rect.width * canvas.width / 2;
+      const halfH = gb.height / rect.height * canvas.height / 2;
+      return (x>=cx-halfW && x<=cx+halfW && y>=cy-halfH && y<=cy+halfH);
+    }
+
+    function startDrag(ev){
+      ev.preventDefault();
+      const p = posFromEvent(ev);
+      if(!isPointInGhost(p.x,p.y)) return;
+      dragging = true;
+      dragStart = p;
+      startPos = {x: state.x, y: state.y};
+    }
+    function drag(ev){
+      if(!dragging) return;
+      ev.preventDefault();
+      const p = posFromEvent(ev);
+      const dx = (p.x - dragStart.x) / canvas.width;
+      const dy = (p.y - dragStart.y) / canvas.height;
+      state.x = clamp(startPos.x + dx, 0, 1);
+      state.y = clamp(startPos.y + dy, 0, 1);
+      render();
+    }
+    function endDrag(){ dragging = false; }
+
+    canvas.addEventListener('mousedown', startDrag);
+    window.addEventListener('mousemove', drag);
+    window.addEventListener('mouseup', endDrag);
+    canvas.addEventListener('touchstart', startDrag, {passive:false});
+    window.addEventListener('touchmove', drag, {passive:false});
+    window.addEventListener('touchend', endDrag);
+
+    canvas.addEventListener('dblclick', () => { state.x = .5; state.y = .5; render(); });
+
+    // Keyboard nudge
+    window.addEventListener('keydown', (e)=>{
+      const step = e.shiftKey ? 0.01 : 0.0025; // 1% or .25%
+      let changed=false;
+      if(e.key==='ArrowLeft'){ state.x = clamp(state.x - step,0,1); changed=true; }
+      if(e.key==='ArrowRight'){ state.x = clamp(state.x + step,0,1); changed=true; }
+      if(e.key==='ArrowUp'){ state.y = clamp(state.y - step,0,1); changed=true; }
+      if(e.key==='ArrowDown'){ state.y = clamp(state.y + step,0,1); changed=true; }
+      if(changed){ e.preventDefault(); render(); }
+    });
+
+    // Drag & drop image
+    ;['dragenter','dragover','dragleave','drop'].forEach(ev=>{
+      canvas.addEventListener(ev, e=>{ e.preventDefault(); e.stopPropagation(); }, false);
+    });
+    canvas.addEventListener('drop', async (e)=>{
+      const file = [...e.dataTransfer.files].find(f => f.type.startsWith('image/'));
+      if(file) await loadImageFromFile(file);
+    });
+
+    // ===== UI bindings =====
+    sizePreset.addEventListener('change', applyPreset);
+    cw.addEventListener('change', ()=>resizeCanvas(+cw.value, +ch.value));
+    ch.addEventListener('change', ()=>resizeCanvas(+cw.value, +ch.value));
+
+    fileInput.addEventListener('change', e => loadImageFromFile(e.target.files[0]));
+    fitMode.addEventListener('change', ()=>{ state.fit = fitMode.value; render(); });
+
+    bgTint.addEventListener('input', ()=>{ state.tint = bgTint.value; render(); });
+    bgTintAlpha.addEventListener('input', ()=>{ state.tintA = +bgTintAlpha.value; bgTintAlphaVal.textContent = (+bgTintAlpha.value).toFixed(2); render(); });
+    bgBlur.addEventListener('input', ()=>{ state.blur = +bgBlur.value; bgBlurVal.textContent = bgBlur.value; render(); });
+    clearBtn.addEventListener('click', ()=>{
+      state.img = null; state.imgBitmap = null;
+      if(state.imgURL) URL.revokeObjectURL(state.imgURL);
+      state.imgURL = null;
+      render();
+    });
+
+    textInput.addEventListener('input', ()=>{ state.text = textInput.value; render(); });
+    fontFamily.addEventListener('change', ()=>{ state.font = fontFamily.value; render(); });
+    fontSize.addEventListener('input', ()=>{ state.size = +fontSize.value; fontSizeVal.textContent = fontSize.value; render(); });
+    fillColor.addEventListener('input', ()=>{ state.fill = fillColor.value; render(); });
+    strokeColor.addEventListener('input', ()=>{ state.stroke = strokeColor.value; render(); });
+    strokeWidth.addEventListener('input', ()=>{ state.strokeW = +strokeWidth.value; strokeWidthVal.textContent = strokeWidth.value; render(); });
+    letterSpacing.addEventListener('input', ()=>{ state.letterSpacing = +letterSpacing.value; letterSpacingVal.textContent = letterSpacing.value; render(); });
+    shadow.addEventListener('change', ()=>{ state.shadow = shadow.value; render(); });
+    align.addEventListener('change', ()=>{ state.align = align.value; render(); });
+
+    toggleBold.addEventListener('click', ()=>{
+      state.bold = !state.bold;
+      toggleBold.setAttribute('aria-pressed', String(state.bold));
+      toggleBold.classList.toggle('primary', state.bold);
+      render();
+    });
+    toggleItalic.addEventListener('click', ()=>{
+      state.italic = !state.italic;
+      toggleItalic.setAttribute('aria-pressed', String(state.italic));
+      toggleItalic.classList.toggle('primary', state.italic);
+      render();
+    });
+
+    boxEnabled.addEventListener('change', ()=>{ state.box.enabled = (boxEnabled.value==='on'); render(); });
+    boxColor.addEventListener('input', ()=>{ state.box.color = boxColor.value; render(); });
+    boxAlpha.addEventListener('input', ()=>{ state.box.alpha = +boxAlpha.value; boxAlphaVal.textContent = (+boxAlpha.value).toFixed(2); render(); });
+    boxPadding.addEventListener('input', ()=>{ state.box.pad = +boxPadding.value; boxPaddingVal.textContent = boxPadding.value; render(); });
+    boxRadius.addEventListener('input', ()=>{ state.box.radius = +boxRadius.value; boxRadiusVal.textContent = boxRadius.value; render(); });
+
+    exportScale.addEventListener('input', ()=>{ exportScaleVal.textContent = `${round(+exportScale.value,2)}×`; });
+    downloadBtn.addEventListener('click', downloadImage);
+
+    exportFormat.addEventListener('change', ()=>{/* no immediate render needed */});
+
+    // ===== Export =====
+    function downloadImage(){
+      const scale = +exportScale.value;
+      const format = exportFormat.value; // 'png' | 'jpeg' | 'webp'
+      const mime = `image/${format==='jpg'?'jpeg':format}`;
+
+      // Render onto an offscreen canvas for higher DPI export
+      const off = document.createElement('canvas');
+      off.width = Math.round(canvas.width * scale);
+      off.height = Math.round(canvas.height * scale);
+      const o = off.getContext('2d');
+
+      // Scale drawing
+      o.save();
+      o.scale(scale, scale);
+
+      // Background
+      // drawBackground and drawText but with context override
+      const originalCtx = ctx;
+      (function renderOffscreen(){
+        // Temporarily redirect helpers to use 'o'
+        // We'll duplicate minimal logic to avoid mutating global ctx
+        // Background
+        if(state.blur>0) o.filter = `blur(${state.blur}px)`;
+        if(state.imgBitmap){
+          const W = canvas.width, H = canvas.height;
+          const iw = state.imgBitmap.width, ih = state.imgBitmap.height;
+          let dw=W, dh=H, dx=0, dy=0;
+          const s = Math.min(W/iw, H/ih);
+          const sCover = Math.max(W/iw, H/ih);
+          if(state.fit==='contain'){ dw=iw*s; dh=ih*s; dx=(W-dw)/2; dy=(H-dh)/2; }
+          else if(state.fit==='cover'){ dw=iw*sCover; dh=ih*sCover; dx=(W-dw)/2; dy=(H-dh)/2; }
+          else { dw=W; dh=H; dx=0; dy=0; }
+          o.drawImage(state.imgBitmap, dx, dy, dw, dh);
+        } else {
+          const grad = o.createLinearGradient(0,0,canvas.width,canvas.height);
+          grad.addColorStop(0, '#0d1129'); grad.addColorStop(1, '#0b0f25');
+          o.fillStyle = grad; o.fillRect(0,0,canvas.width,canvas.height);
+        }
+        o.filter = 'none';
+        if(state.tintA>0){ o.fillStyle = hexToRgba(state.tint, state.tintA); o.fillRect(0,0,canvas.width,canvas.height); }
+
+        // Text
+        o.font = fontString(); o.textBaseline = 'middle';
+        const {lines, metrics, width, height, lineHeight} = (function(){
+          const tmp = document.createElement('canvas').getContext('2d');
+          tmp.font = fontString();
+          const lines = state.text.split(/\r?\n/);
+          let width=0; const metrics=[];
+          for(const line of lines){
+            let w=0; for(let i=0;i<line.length;i++){ w += tmp.measureText(line[i]).width; if(i<line.length-1) w += state.letterSpacing; }
+            metrics.push({width:w}); width=Math.max(width,w);
+          }
+          return {lines, metrics, width, height: lines.length*getLineHeight(), lineHeight:getLineHeight()};
+        })();
+
+        let x = state.x * canvas.width;
+        const y = state.y * canvas.height;
+        let textAlign = 'center';
+        if(state.align === 'left'){ textAlign = 'left'; x = x - width/2; }
+        if(state.align === 'right'){ textAlign = 'right'; x = x + width/2; }
+        if(state.align === 'center'){ textAlign = 'center'; }
+        o.textAlign = textAlign;
+
+        const padding = state.box.pad;
+        const boxW = width + padding*2;
+        const boxH = height + padding*2;
+        let boxX = x, boxY = y;
+        if(textAlign === 'left')   boxX = x + width/2;
+        if(textAlign === 'right')  boxX = x - width/2;
+        if(textAlign === 'center') boxX = x;
+
+        roundedRect(o, boxX - boxW/2, boxY - boxH/2, boxW, boxH, state.box.radius);
+        if(state.box.enabled){
+          o.fillStyle = hexToRgba(state.box.color, state.box.alpha);
+          o.fill();
+        }
+
+        setShadow(o, state.shadow);
+
+        const startY = y - ((lines.length-1)*lineHeight)/2;
+        if(state.strokeW>0){
+          o.lineJoin='round'; o.lineWidth=state.strokeW; o.strokeStyle=state.stroke;
+          drawMultilineText(o, lines, x, startY, lineHeight, state.letterSpacing, 'stroke');
+        }
+        o.fillStyle = state.fill;
+        drawMultilineText(o, lines, x, startY, lineHeight, state.letterSpacing, 'fill');
+      })();
+
+      o.restore();
+
+      const dataURL = off.toDataURL(mime, 0.95);
+      const a = document.createElement('a');
+      a.href = dataURL;
+      const preset = sizePreset.value === 'custom' ? `${canvas.width}x${canvas.height}` : sizePreset.value;
+      a.download = `thumbnail_${preset}.${format==='jpeg'?'jpg':format}`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      off.width = off.height = 0; // free memory
+    }
+
+    // ===== Init =====
+    applyPreset();
+    render();
+
+    // Preload a safe local font stack for consistency (no external requests)
+    // Optional: nothing required here since we use system / common fonts.
+  </script>
+</body>
+</html>
